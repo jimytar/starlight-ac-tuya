@@ -1,9 +1,10 @@
-import time
-import hmac
+import asyncio
 import hashlib
+import hmac
 import json
 import logging
-import asyncio
+import time
+
 import aiohttp
 
 _LOGGER = logging.getLogger(__name__)
@@ -258,6 +259,12 @@ class TuyaAPI:
                     )
                     raise Exception(err)
 
+            if not data.get("success"):
+                raise Exception(
+                    "Tuya API error getting status: {} (code: {})".format(
+                        data.get("msg", "Unknown error"), data.get("code", "unknown")
+                    )
+                )
             return data.get("result", [])
 
     async def async_list_devices(self) -> list:

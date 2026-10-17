@@ -15,11 +15,11 @@ Star-Light air conditioners use **custom Tuya data points** that are not compati
 
 This integration provides **full control** by mapping the custom DPs correctly:
 - All HVAC modes (auto, cool, heat, dry, fan)
-- Fan speed control
+- Fan speed, vertical and horizontal flap position — all in the climate card
+- On/off support for voice assistants (Google Assistant / Alexa / Assist)
 - Eco mode, health mode
 - Display light, beep control
 - Real-time temperature monitoring
- - Horizontal and vertical airflow control (swing) and auto oscillation
 
 Since these models require **cloud-only control** (no local tuya-local support), this integration uses the Tuya OpenAPI for reliable cloud communication.
 
@@ -27,8 +27,11 @@ Since these models require **cloud-only control** (no local tuya-local support),
 
 - **Climate Control**: Full climate entity with temperature control and mode selection
 - **HVAC Modes**: Auto, Cool, Heat, Dry, Fan, Off
-- **Temperature Control**: Set target temperature (16-31°C / 61-88°F)
-- **Fan Modes**: Low, Medium, High, Auto
+- **Temperature Control**: Set target temperature (16-31°C, 0.5° steps)
+- **Fan Modes**: Auto, Quiet, Low, Medium, High
+- **Swing Modes** (vertical): Swing, Up, Middle, Down
+- **Horizontal Swing Modes**: Swing, Left, Middle, Right
+- **Turn on/off**: `climate.turn_on` / `climate.turn_off` (required for Google Assistant "turn off the AC")
 **Extra Switches**: 
   - Eco mode
   - Turbo (fan boost)
@@ -37,7 +40,8 @@ Since these models require **cloud-only control** (no local tuya-local support),
   - Health mode
   - Beep control
   - Display light
-- **Real-time Updates**: Automatic polling every 30 seconds
+- **Updates**: Polling every 120 seconds by default (change it under the integration's **Configure** button, 30–3600 s), optimistic state after each command
+- **Sensors**: Compressor frequency, Filter needs cleaning (diagnostic)
 - **Multiple Devices**: Support for multiple AC units
 - **Config Flow**: Easy setup through UI
 
@@ -93,7 +97,8 @@ Important: ensure all device data points (DP codes) are enabled for your devices
 Your AC will be added as:
 - Climate entity (e.g., `climate.living_room_ac`)
 - Multiple switch entities for extra features
-- Sensor entities for current temperature
+
+Requires Home Assistant 2025.1 or newer.
 
 ## Usage
 
@@ -103,7 +108,7 @@ Control your AC through the climate card:
 - Set target temperature
 - Change HVAC mode (auto, cool, heat, dry, fan, off)
 - Adjust fan speed
- - Control airflow direction: horizontal and vertical swing, and enable/disable auto oscillation
+- Control airflow direction: vertical (swing mode) and horizontal (horizontal swing mode)
 
 ### Switches
 
@@ -114,7 +119,6 @@ Additional switches for:
 - `switch.{device}_sleep` - Sleep mode (0/1)
 - `switch.{device}_health` - Health/ionizer mode
 - `switch.{device}_beep` - Beep sounds
- 
 - `switch.{device}_light` - Display light
 
 ## Supported Devices

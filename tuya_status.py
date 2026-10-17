@@ -8,13 +8,14 @@ Usage examples:
 Pass --base-url to override region (default https://openapi.tuyaeu.com).
 """
 
-import time
-import hmac
-import hashlib
-import json
 import argparse
-import requests
+import hashlib
+import hmac
+import json
+import time
 from typing import Optional
+
+import requests
 
 REGION_URLS = {
     "eu": "https://openapi.tuyaeu.com",

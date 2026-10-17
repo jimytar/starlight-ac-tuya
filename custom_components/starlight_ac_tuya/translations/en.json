@@ -1,0 +1,15 @@
+{
+  "options": {
+    "step": {
+      "init": {
+        "title": "Star-Light AC Tuya options",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "How often to fetch the AC state from the Tuya cloud (30–3600). Lower means faster updates but more API calls."
+        }
+      }
+    }
+  }
+}

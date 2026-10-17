@@ -1,172 +1,139 @@
-from homeassistant.components.climate import ClimateEntity
-from homeassistant.components.climate.const import HVACMode, ClimateEntityFeature
-import logging
+from homeassistant.components.climate import (
+    ClimateEntity,
+    ClimateEntityFeature,
+    HVACMode,
+)
+from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 
-try:
-    from homeassistant.const import TEMP_CELSIUS
-except Exception:
-    TEMP_CELSIUS = "°C"
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from .const import (
+    FAN_MAP,
+    FAN_READ_EXTRA,
+    HORIZONTAL_SWING_MAP,
+    MODE_MAP,
+    VERTICAL_SWING_MAP,
+    reverse,
+)
+from .entity import TuyaACEntity
+
+_MODE_REVERSE = {HVACMode(v): k for k, v in MODE_MAP.items()}
+_FAN_REVERSE = reverse(FAN_MAP)
+_VERTICAL_REVERSE = reverse(VERTICAL_SWING_MAP)
+_HORIZONTAL_REVERSE = reverse(HORIZONTAL_SWING_MAP)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    data = hass.data.get("starlight_ac_tuya", {}).get(entry.entry_id)
-    if not data:
-        return
-    api = data["api"]
-    coordinators = data["coordinators"]
-    devices = data.get("devices", [])
-
-    entities = []
-    for device in devices:
-        device_id = device.get("id")
-        name = device.get("name") or device_id
-        coord = coordinators.get(device_id)
-        if not coord:
-            continue
-        entities.append(TuyaACClimate(coord, api, device_id, name))
-
-    async_add_entities(entities)
+    data = entry.runtime_data
+    async_add_entities(
+        TuyaACClimate(data.coordinators[d["id"]], data.api, d["id"], d["name"])
+        for d in data.devices
+        if d["id"] in data.coordinators
+    )
 
 
-_LOGGER = logging.getLogger(__name__)
+class TuyaACClimate(TuyaACEntity, ClimateEntity):
+    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_target_temperature_step = 0.5
+    _attr_hvac_modes = [HVACMode.OFF, *_MODE_REVERSE]
+    _attr_fan_modes = list(FAN_MAP.values())
+    _attr_swing_modes = list(VERTICAL_SWING_MAP.values())
+    _attr_swing_horizontal_modes = list(HORIZONTAL_SWING_MAP.values())
 
-
-class _FeatureMask(int):
-    """Integer mask that also supports `in` checks for ClimateEntityFeature.
-
-    This lets the integration be compatible with HA versions that expect
-    an iterable (supporting `in`) as well as versions that use bitwise
-    operations on an integer mask.
-    """
-
-    def __contains__(self, item):
-        try:
-            return (self & int(item)) == int(item)
-        except Exception:
-            return False
-
-
-class TuyaACClimate(CoordinatorEntity, ClimateEntity):
     def __init__(self, coordinator, api, device_id, name):
-        super().__init__(coordinator)
-        self.coordinator = coordinator
-        self.api = api
-        self.device_id = device_id
+        super().__init__(coordinator, api, device_id, name)
         self._attr_name = name
         self._attr_unique_id = f"{device_id}_climate"
 
     @property
-    def hvac_modes(self):
-        return [
-            HVACMode.OFF,
-            HVACMode.AUTO,
-            HVACMode.COOL,
-            HVACMode.HEAT,
-            HVACMode.DRY,
-            HVACMode.FAN_ONLY,
-        ]
+    def supported_features(self):
+        features = (
+            ClimateEntityFeature.TARGET_TEMPERATURE
+            | ClimateEntityFeature.TURN_ON
+            | ClimateEntityFeature.TURN_OFF
+        )
+        if "fan_speed_enum" in self.dps:
+            features |= ClimateEntityFeature.FAN_MODE
+        if "gear_vertical" in self.dps:
+            features |= ClimateEntityFeature.SWING_MODE
+        if "gear_horizontal" in self.dps:
+            features |= ClimateEntityFeature.SWING_HORIZONTAL_MODE
+        return features
 
     @property
     def hvac_mode(self):
-        data = self.coordinator.data
-        if not data.get("switch", True):
+        if not self.dps.get("switch", True):
             return HVACMode.OFF
-        mode_val = data.get("mode")
-        if mode_val is not None:
-            try:
-                m = str(mode_val)
-                mode_map = {
-                    "0": HVACMode.AUTO,
-                    "1": HVACMode.COOL,
-                    "2": HVACMode.DRY,
-                    "3": HVACMode.FAN_ONLY,
-                    "4": HVACMode.HEAT,
-                }
-                return mode_map.get(m, HVACMode.AUTO)
-            except Exception:
-                return HVACMode.AUTO
-
-        return HVACMode.COOL
-
-    @property
-    def temperature_unit(self):
-        return TEMP_CELSIUS
+        return HVACMode(MODE_MAP.get(str(self.dps.get("mode")), HVACMode.AUTO))
 
     @property
     def current_temperature(self):
-        return self.coordinator.data.get("temp_current", 0) / 100
+        value = self.dps.get("temp_current")
+        return None if value is None else value / 100
 
     @property
     def target_temperature(self):
-        return self.coordinator.data.get("temp_set", 0) / 100
+        value = self.dps.get("temp_set")
+        return None if value is None else value / 100
 
     @property
-    def target_temperature_step(self):
-        """Return the temperature step for the HVAC controls (1°C)."""
-        return 1.0
+    def min_temp(self):
+        return self.dps.get("lower_tem_limit", 1600) / 100
 
     @property
-    def supported_features(self):
-        return _FeatureMask(int(ClimateEntityFeature.TARGET_TEMPERATURE))
+    def max_temp(self):
+        return self.dps.get("upper_tem_limit", 3100) / 100
 
     @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(
-            identifiers={("starlight_ac_tuya", self.device_id)},
-            name=self._attr_name,
-            manufacturer="Star-Light",
+    def fan_mode(self):
+        value = str(self.dps.get("fan_speed_enum"))
+        return FAN_MAP.get(value) or FAN_READ_EXTRA.get(value)
+
+    @property
+    def swing_mode(self):
+        return VERTICAL_SWING_MAP.get(str(self.dps.get("gear_vertical")))
+
+    @property
+    def swing_horizontal_mode(self):
+        return HORIZONTAL_SWING_MAP.get(str(self.dps.get("gear_horizontal")))
+
+    async def async_turn_on(self):
+        await self._async_send([{"code": "switch", "value": True}])
+
+    async def async_turn_off(self):
+        await self._async_send([{"code": "switch", "value": False}])
+
+    async def async_set_hvac_mode(self, hvac_mode):
+        if hvac_mode == HVACMode.OFF:
+            await self.async_turn_off()
+            return
+        await self._async_send(
+            [
+                {"code": "switch", "value": True},
+                {"code": "mode", "value": _MODE_REVERSE[hvac_mode]},
+            ]
         )
 
     async def async_set_temperature(self, **kwargs):
-        temp = kwargs.get("temperature")
-        if temp is None:
-            return
-        try:
-            resp = await self.api.async_send_command(
-                self.device_id, [{"code": "temp_set", "value": int(temp * 100)}]
-            )
-            if not (isinstance(resp, dict) and resp.get("success") is False):
-                try:
-                    new_data = dict(self.coordinator.data or {})
-                    new_data["temp_set"] = int(temp * 100)
-                    await self.coordinator.async_set_updated_data(new_data)
-                except Exception:
-                    _LOGGER.debug(
-                        "Could not update coordinator data for temperature for %s",
-                        self.device_id,
-                        exc_info=True,
-                    )
-        except Exception as err:
-            _LOGGER.error("Error setting temperature for %s: %s", self.device_id, err)
+        if (hvac_mode := kwargs.get("hvac_mode")) is not None:
+            await self.async_set_hvac_mode(hvac_mode)
+        if (temp := kwargs.get(ATTR_TEMPERATURE)) is not None:
+            await self._async_send([{"code": "temp_set", "value": round(temp * 100)}])
 
-    async def async_set_hvac_mode(self, hvac_mode):
-        hvac_to_mode = {
-            HVACMode.AUTO: "0",
-            HVACMode.COOL: "1",
-            HVACMode.DRY: "2",
-            HVACMode.FAN_ONLY: "3",
-            HVACMode.HEAT: "4",
-        }
-        mode_value = hvac_to_mode.get(hvac_mode, "0")
-        commands = [
-            {"code": "switch", "value": hvac_mode != HVACMode.OFF},
-            {"code": "mode", "value": mode_value},
-        ]
-        try:
-            resp = await self.api.async_send_command(self.device_id, commands)
-            if not (isinstance(resp, dict) and resp.get("success") is False):
-                try:
-                    new_data = dict(self.coordinator.data or {})
-                    new_data["switch"] = hvac_mode != HVACMode.OFF
-                    new_data["mode"] = mode_value
-                    await self.coordinator.async_set_updated_data(new_data)
-                except Exception:
-                    _LOGGER.debug(
-                        "Could not update coordinator data for HVAC mode for %s",
-                        self.device_id,
-                        exc_info=True,
-                    )
-        except Exception as err:
-            _LOGGER.error("Error setting HVAC mode for %s: %s", self.device_id, err)
+    async def async_set_fan_mode(self, fan_mode):
+        await self._async_send(
+            [{"code": "fan_speed_enum", "value": _FAN_REVERSE[fan_mode]}]
+        )
+
+    async def async_set_swing_mode(self, swing_mode):
+        await self._async_send(
+            [{"code": "gear_vertical", "value": _VERTICAL_REVERSE[swing_mode]}]
+        )
+
+    async def async_set_swing_horizontal_mode(self, swing_horizontal_mode):
+        await self._async_send(
+            [
+                {
+                    "code": "gear_horizontal",
+                    "value": _HORIZONTAL_REVERSE[swing_horizontal_mode],
+                }
+            ]
+        )

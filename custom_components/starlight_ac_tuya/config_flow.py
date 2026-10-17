@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-import voluptuous as vol
 import logging
+
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_CLIENT_ID, CONF_CLIENT_SECRET
 from homeassistant.helpers import config_validation as cv
 
+from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .tuya_api import TuyaAPI
-
-DOMAIN = "starlight_ac_tuya"
 
 AC_CATEGORY = "kt"
 
@@ -17,6 +17,10 @@ _LOGGER = logging.getLogger(__name__)
 
 class StarlightTuyaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return StarlightTuyaOptionsFlow()
 
     async def async_step_user(self, user_input=None):
         if user_input is None:
@@ -194,3 +198,21 @@ class StarlightTuyaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         }
 
         return self.async_create_entry(title="Starlight Tuya AC", data=entry_data)
+
+
+class StarlightTuyaOptionsFlow(config_entries.OptionsFlow):
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+
+        current = self.config_entry.options.get(
+            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        )
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_SCAN_INTERVAL, default=current): vol.All(
+                    vol.Coerce(int), vol.Range(min=30, max=3600)
+                ),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)
