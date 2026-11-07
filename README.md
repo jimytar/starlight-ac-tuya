@@ -98,7 +98,7 @@ Your AC will be added as:
 - Climate entity (e.g., `climate.living_room_ac`)
 - Multiple switch entities for extra features
 
-Requires Home Assistant 2025.1 or newer.
+Requires Home Assistant 2026.11 or newer (v1.1.1+; use v1.1.0 on older versions).
 
 ## Usage
 
