@@ -31,7 +31,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class TuyaACClimate(TuyaACEntity, ClimateEntity):
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_hvac_modes = [HVACMode.OFF, *_MODE_REVERSE]
     _attr_fan_modes = list(FAN_MAP.values())
@@ -65,12 +65,12 @@ class TuyaACClimate(TuyaACEntity, ClimateEntity):
         return HVACMode(MODE_MAP.get(str(self.dps.get("mode")), HVACMode.AUTO))
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         value = self.dps.get("temp_current")
         return None if value is None else value / 100
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         value = self.dps.get("temp_set")
         return None if value is None else value / 100
 
