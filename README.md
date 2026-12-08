@@ -41,7 +41,7 @@ Since these models require **cloud-only control** (no local tuya-local support),
   - Beep control
   - Display light
 - **Updates**: Polling every 120 seconds by default (change it under the integration's **Configure** button, 30–3600 s), optimistic state after each command
-- **Sensors**: Compressor frequency, Filter needs cleaning (diagnostic)
+- **Sensors**: Compressor frequency, Outdoor temperature, Filter needs cleaning (diagnostic)
 - **Multiple Devices**: Support for multiple AC units
 - **Config Flow**: Easy setup through UI
 
