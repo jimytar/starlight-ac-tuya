@@ -3,6 +3,11 @@ DOMAIN = "starlight_ac_tuya"
 CONF_SCAN_INTERVAL = "scan_interval"
 DEFAULT_SCAN_INTERVAL = 120
 
+# Options: {device_id: entity_id of a power sensor measuring that AC}
+CONF_POWER_SENSORS = "power_sensors"
+# Above this many watts the compressor is running; a fan alone uses less.
+RUNNING_WATTS = 100
+
 # Tuya "mode" enum -> HA HVAC mode name
 MODE_MAP = {
     "0": "auto",

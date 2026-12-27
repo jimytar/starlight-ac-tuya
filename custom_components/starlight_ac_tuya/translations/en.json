@@ -3,6 +3,7 @@
     "step": {
       "init": {
         "title": "Star-Light AC Tuya options",
+        "description": "Optional: choose a power sensor that measures each AC. The climate entity then shows whether it is heating, cooling, drying or idle right now.",
         "data": {
           "scan_interval": "Polling interval (seconds)"
         },

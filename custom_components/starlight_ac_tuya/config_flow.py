@@ -6,8 +6,14 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_CLIENT_ID, CONF_CLIENT_SECRET
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import selector
 
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_POWER_SENSORS,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 from .tuya_api import TuyaAPI
 
 AC_CATEGORY = "kt"
@@ -202,9 +208,25 @@ class StarlightTuyaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class StarlightTuyaOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
+        # One optional power sensor field per AC, labelled with the AC's name.
+        fields = {
+            f"Power sensor: {d.get('name') or d['id']} ({d['id'][-4:]})": d["id"]
+            for d in self.config_entry.data.get("devices", [])
+            if d.get("id")
+        }
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            return self.async_create_entry(
+                data={
+                    CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
+                    CONF_POWER_SENSORS: {
+                        device_id: user_input[label]
+                        for label, device_id in fields.items()
+                        if user_input.get(label)
+                    },
+                }
+            )
 
+        sensors = self.config_entry.options.get(CONF_POWER_SENSORS, {})
         current = self.config_entry.options.get(
             CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
         )
@@ -213,6 +235,16 @@ class StarlightTuyaOptionsFlow(config_entries.OptionsFlow):
                 vol.Required(CONF_SCAN_INTERVAL, default=current): vol.All(
                     vol.Coerce(int), vol.Range(min=30, max=3600)
                 ),
+                **{
+                    vol.Optional(
+                        label, description={"suggested_value": sensors.get(device_id)}
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(
+                            domain="sensor", device_class="power"
+                        )
+                    )
+                    for label, device_id in fields.items()
+                },
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

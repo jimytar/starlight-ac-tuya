@@ -42,6 +42,7 @@ Since these models require **cloud-only control** (no local tuya-local support),
   - Display light
 - **Updates**: Polling every 120 seconds by default (change it under the integration's **Configure** button, 30–3600 s), optimistic state after each command
 - **Sensors**: Compressor frequency, Outdoor temperature, Filter needs cleaning (diagnostic)
+- **Current action** (optional): choose a power sensor per AC under **Configure**, and the climate entity shows heating, cooling, drying or idle. Above 100 W counts as running. In auto mode, heating or cooling is worked out from the room and target temperatures
 - **Multiple Devices**: Support for multiple AC units
 - **Config Flow**: Easy setup through UI
 
